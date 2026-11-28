@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="navyBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0A192F" />
+      <stop offset="100%" stop-color="#112240" />
+    </linearGradient>
+    <linearGradient id="goldStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F3D06B" />
+      <stop offset="100%" stop-color="#D4AF37" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#navyBg)" />
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#1E3A8A" stroke-width="6" opacity="0.6" />
+  <circle cx="256" cy="256" r="154" fill="none" stroke="#1E3A8A" stroke-width="3" stroke-dasharray="12 10" opacity="0.7" />
+  <path
+    d="M256 84 L392 140 V248 C392 338 332 406 256 436 C180 406 120 338 120 248 V140 Z"
+    fill="#112240"
+    stroke="url(#goldStroke)"
+    stroke-width="14"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M256 122 L356 164 V246 C356 316 312 368 256 394 C200 368 156 316 156 246 V164 Z"
+    fill="#1E3A8A"
+    fill-opacity="0.45"
+    stroke="#3B82F6"
+    stroke-width="4"
+    stroke-linejoin="round"
+  />
+  <rect x="218" y="182" width="76" height="132" rx="12" fill="#0A192F" stroke="#D4AF37" stroke-width="6" />
+  <line x1="242" y1="198" x2="270" y2="198" stroke="#D4AF37" stroke-width="4" stroke-linecap="round" />
+  <path d="M236 250 L250 264 L278 232" fill="none" stroke="#10B981" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

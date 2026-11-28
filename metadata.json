@@ -1,0 +1,6 @@
+{
+  "name": "Mobile DCS — DISKOMLEKAU CYBER-SHIELD",
+  "description": "Aplikasi web progresif (PWA) keamanan siber, audit anomali perangkat mobile, dan skrining forensik lokal P2P untuk DISKOMLEKAU.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
