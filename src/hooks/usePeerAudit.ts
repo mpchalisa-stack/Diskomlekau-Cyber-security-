@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Peer, { type DataConnection } from 'peerjs';
 import type { ClientAuditPayload, MasterCommand, PeerWireMessage } from '../types/audit';
 
-const PEER_PREFIX = 'mobiledcs-v1-';
+const PEER_PREFIX = 'DCS-';
 
 const PEER_CONFIG = {
   debug: 0,
@@ -141,7 +141,7 @@ export function useMasterPeer(onClientPayload: (payload: ClientAuditPayload) => 
       setStatus('initializing');
       setErrorMessage(null);
 
-      const scheduleAutoReconnect = (delayMs = 3000) => {
+      const scheduleAutoReconnect = (delayMs = 2500) => {
         if (intentionalStopRef.current) return;
         clearReconnectTimer();
         reconnectTimerRef.current = window.setTimeout(() => {
@@ -235,12 +235,12 @@ export function useMasterPeer(onClientPayload: (payload: ClientAuditPayload) => 
               ? `Gangguan signaling PeerJS (${err.type || err.message}). Mencoba sambung ulang otomatis...`
               : 'Perangkat sedang offline tanpa akses signaling WebRTC. Sambung ulang saat internet tersedia atau gunakan Mode Uji Mandiri.'
           );
-          scheduleAutoReconnect(4000);
+          scheduleAutoReconnect(3500);
         });
       } catch (err) {
         setStatus('error');
         setErrorMessage(err instanceof Error ? err.message : 'Gagal menginisialisasi PeerJS.');
-        scheduleAutoReconnect(4000);
+        scheduleAutoReconnect(3500);
       }
     },
     [clearReconnectTimer, destroyPeerOnly]
@@ -292,9 +292,14 @@ export function useMasterPeer(onClientPayload: (payload: ClientAuditPayload) => 
     };
   }, [cleanup, reconnectSignaling]);
 
+  const qrPayload =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/?room=${roomCode}`
+      : `/?room=${roomCode}`;
+
   return {
     roomCode,
-    qrPayload: roomCode,
+    qrPayload,
     status,
     errorMessage,
     connectedClientPeerId,

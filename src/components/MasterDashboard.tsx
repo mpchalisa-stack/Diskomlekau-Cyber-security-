@@ -179,10 +179,10 @@ export const MasterDashboard: React.FC<MasterDashboardProps> = ({
                 )}
 
                 <h2 className="text-xl font-bold text-white">
-                  Pindai QR Code dari Perangkat Target
+                  Pindai QR Code dengan Kamera Bawaan HP Target
                 </h2>
                 <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
-                  Buka <strong className="text-white">-DCS-</strong> pada smartphone yang akan diperiksa, pilih <strong className="text-white">Mode Client</strong>, lalu ketuk <strong className="text-white">Scan QR Code</strong> atau masukkan kode ruang 6 karakter berikut secara manual.
+                  Arahkan kamera bawaan smartphone target ke QR Code di atas, lalu ketuk tautan yang muncul (tanpa perlu instal aplikasi).
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -199,6 +199,22 @@ export const MasterDashboard: React.FC<MasterDashboardProps> = ({
                   >
                     {copiedCode ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
                     <span>{copiedCode ? 'Kode Disalin' : 'Salin Kode'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(qrPayload);
+                        setCmdFeedback('Tautan langsung Client (?room=' + roomCode + ') disalin.');
+                        window.setTimeout(() => setCmdFeedback(null), 2400);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#D4AF37]/50 bg-[#0A192F] px-4 py-2 text-xs font-medium text-[#D4AF37] hover:bg-[#1E3A8A]/40 transition-colors cursor-pointer"
+                  >
+                    <Globe className="h-4 w-4" />
+                    <span>Salin Tautan QR</span>
                   </button>
                   {onRegenerateRoom && (
                     <button

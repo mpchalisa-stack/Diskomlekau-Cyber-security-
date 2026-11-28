@@ -53,8 +53,18 @@ function createInitialPayload(sessionId?: string): ClientAuditPayload {
   };
 }
 
+function getInitialRoomCodeFromUrl(): string {
+  if (typeof window === 'undefined') return '';
+  const roomParam = new URLSearchParams(window.location.search).get('room');
+  if (!roomParam) return '';
+  const code = extractRoomCode(roomParam);
+  return code.length === 6 ? code : '';
+}
+
 export default function App() {
-  const [mode, setMode] = useState<AppMode>('launcher');
+  const [initialUrlRoom] = useState<string>(() => getInitialRoomCodeFromUrl());
+  const [directUrlJoin, setDirectUrlJoin] = useState<boolean>(() => Boolean(initialUrlRoom));
+  const [mode, setMode] = useState<AppMode>(() => (initialUrlRoom ? 'client' : 'launcher'));
   const [loopbackPane, setLoopbackPane] = useState<'client' | 'master'>('client');
 
   const [auditHistory, setAuditHistory] = useState<SavedAuditSession[]>(() => loadAuditHistory());
@@ -72,7 +82,7 @@ export default function App() {
   const [masterPayload, setMasterPayload] = useState<ClientAuditPayload>(() => createInitialPayload('WAIT-P2P'));
 
   // Client pairing UI state
-  const [manualCode, setManualCode] = useState('');
+  const [manualCode, setManualCode] = useState<string>(() => initialUrlRoom);
   const [scannerOpen, setScannerOpen] = useState(false);
 
   // Register Service Worker for offline PWA resilience
@@ -132,23 +142,17 @@ export default function App() {
   const clientPeer = useClientPeer(handleMasterCommandOnClient);
   const autoJoinedRef = useRef(false);
 
-  // Auto-Join via URL ?room=KODE
+  // Auto-Join via URL ?room=KODE immediately when PeerJS hook mounts
   useEffect(() => {
-    if (autoJoinedRef.current) return;
-    const params = new URLSearchParams(window.location.search);
-    const roomParam = params.get('room');
-    if (roomParam) {
-      const code = extractRoomCode(roomParam);
-      if (code.length === 6) {
-        autoJoinedRef.current = true;
-        setClientPayload(createInitialPayload());
-        setIsolationModalDismissed(false);
-        setManualCode(code);
-        setMode('client');
-        clientPeer.connectToMaster(code);
-      }
-    }
-  }, [clientPeer]);
+    if (autoJoinedRef.current || !initialUrlRoom) return;
+    autoJoinedRef.current = true;
+    setClientPayload(createInitialPayload(`DCS-${initialUrlRoom}`));
+    setIsolationModalDismissed(false);
+    setManualCode(initialUrlRoom);
+    setDirectUrlJoin(true);
+    setMode('client');
+    clientPeer.connectToMaster(initialUrlRoom);
+  }, [clientPeer, initialUrlRoom]);
 
   // Automatically collect telemetry when entering Client or Loopback mode, and sync when connected
   useEffect(() => {
@@ -169,6 +173,7 @@ export default function App() {
 
   const enterMasterMode = () => {
     clientPeer.disconnect();
+    setDirectUrlJoin(false);
     setMasterPayload(createInitialPayload(`DCS-${masterPeer.roomCode}`));
     setMode('master');
     masterPeer.startHost();
@@ -176,6 +181,7 @@ export default function App() {
 
   const enterClientMode = () => {
     masterPeer.cleanup();
+    setDirectUrlJoin(false);
     setClientPayload(createInitialPayload());
     setIsolationModalDismissed(false);
     setMode('client');
@@ -184,6 +190,7 @@ export default function App() {
   const enterLoopbackMode = () => {
     masterPeer.cleanup();
     clientPeer.disconnect();
+    setDirectUrlJoin(false);
     setClientPayload(createInitialPayload('DCS-LOOPBACK'));
     setIsolationModalDismissed(false);
     setLoopbackPane('client');
@@ -193,6 +200,10 @@ export default function App() {
   const exitToLauncher = () => {
     masterPeer.cleanup();
     clientPeer.disconnect();
+    setDirectUrlJoin(false);
+    if (typeof window !== 'undefined' && window.location.search.includes('room=')) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
     setMode('launcher');
   };
 
@@ -520,7 +531,7 @@ export default function App() {
         {/* MODE CLIENT */}
         {mode === 'client' && (
           <div className="space-y-6">
-            {clientPeer.status !== 'connected' ? (
+            {!directUrlJoin && clientPeer.status !== 'connected' ? (
               <section className="mx-auto max-w-lg rounded-xl border border-slate-700/80 bg-[#112240] p-6 space-y-5">
                 <div className="space-y-1.5">
                   <div className="text-xs font-semibold text-[#D4AF37]">
@@ -581,20 +592,69 @@ export default function App() {
               </section>
             ) : (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-[#112240] px-4 py-3">
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+                    clientPeer.status === 'connected'
+                      ? 'border-emerald-500/50 bg-[#112240]'
+                      : clientPeer.status === 'connecting'
+                        ? 'border-amber-500/40 bg-[#112240]'
+                        : 'border-red-500/40 bg-[#112240]'
+                  }`}
+                >
                   <div className="flex items-center gap-2.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span className="text-xs font-medium text-white">
-                      Terhubung ke Master Room <span className="font-mono font-bold text-[#D4AF37]">{clientPeer.targetCode}</span> · Sinkronisasi P2P aktif
-                    </span>
+                    {clientPeer.status === 'connected' ? (
+                      <>
+                        <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                        <span className="text-xs sm:text-sm font-bold tracking-wide text-emerald-300">
+                          TERHUBUNG KE AUDITOR MASTER (SESI: {clientPeer.targetCode || manualCode})
+                        </span>
+                      </>
+                    ) : clientPeer.status === 'connecting' ? (
+                      <>
+                        <span className="h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
+                        <span className="text-xs sm:text-sm font-semibold text-amber-300">
+                          MENGHUBUNGKAN KE AUDITOR MASTER (SESI: {clientPeer.targetCode || manualCode})...
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-xs font-semibold text-red-300">
+                        {clientPeer.errorMessage || `Koneksi ke sesi ${clientPeer.targetCode || manualCode} terputus.`}
+                      </span>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={clientPeer.disconnect}
-                    className="rounded-lg border border-slate-600 bg-[#0A192F] px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer"
-                  >
-                    Putuskan Sesi
-                  </button>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {clientPeer.status === 'connected' ? (
+                      <button
+                        type="button"
+                        onClick={refreshClientTelemetry}
+                        disabled={telemetryLoading}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
+                      >
+                        <Wifi className="h-3.5 w-3.5" />
+                        <span>{telemetryLoading ? 'Mengirim...' : 'Kirim Telemetri'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => clientPeer.connectToMaster(clientPeer.targetCode || manualCode)}
+                        disabled={clientPeer.status === 'connecting'}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
+                      >
+                        <span>{clientPeer.status === 'connecting' ? 'Menyambung...' : 'Sambung Ulang'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDirectUrlJoin(false);
+                        clientPeer.disconnect();
+                      }}
+                      className="min-h-[36px] rounded-lg border border-slate-600 bg-[#0A192F] px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer"
+                    >
+                      Putuskan Sesi
+                    </button>
+                  </div>
                 </div>
 
                 <ClientModules
