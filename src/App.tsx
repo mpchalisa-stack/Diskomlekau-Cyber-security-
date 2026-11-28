@@ -53,18 +53,9 @@ function createInitialPayload(sessionId?: string): ClientAuditPayload {
   };
 }
 
-function getInitialRoomCodeFromUrl(): string {
-  if (typeof window === 'undefined') return '';
-  const roomParam = new URLSearchParams(window.location.search).get('room');
-  if (!roomParam) return '';
-  const code = extractRoomCode(roomParam);
-  return code.length === 6 ? code : '';
-}
-
 export default function App() {
-  const [initialUrlRoom] = useState<string>(() => getInitialRoomCodeFromUrl());
-  const [directUrlJoin, setDirectUrlJoin] = useState<boolean>(() => Boolean(initialUrlRoom));
-  const [mode, setMode] = useState<AppMode>(() => (initialUrlRoom ? 'client' : 'launcher'));
+  const [directUrlJoin, setDirectUrlJoin] = useState<boolean>(false);
+  const [mode, setMode] = useState<AppMode>('launcher');
   const [loopbackPane, setLoopbackPane] = useState<'client' | 'master'>('client');
 
   const [auditHistory, setAuditHistory] = useState<SavedAuditSession[]>(() => loadAuditHistory());
@@ -82,13 +73,23 @@ export default function App() {
   const [masterPayload, setMasterPayload] = useState<ClientAuditPayload>(() => createInitialPayload('WAIT-P2P'));
 
   // Client pairing UI state
-  const [manualCode, setManualCode] = useState<string>(() => initialUrlRoom);
+  const [manualCode, setManualCode] = useState<string>('');
   const [scannerOpen, setScannerOpen] = useState(false);
 
-  // Register Service Worker for offline PWA resilience
+  // Register Service Worker safely and force immediate update check to prevent stale Vercel bundle blank screens
   useEffect(() => {
     try {
-      registerSW({ immediate: true });
+      const updateSW = registerSW({
+        immediate: true,
+        onRegisteredSW(_swUrl, registration) {
+          if (registration) {
+            registration.update().catch(() => {});
+          }
+        },
+        onNeedRefresh() {
+          updateSW(true).catch(() => {});
+        },
+      });
     } catch {
       // ignore in non-SW environments
     }
@@ -142,17 +143,28 @@ export default function App() {
   const clientPeer = useClientPeer(handleMasterCommandOnClient);
   const autoJoinedRef = useRef(false);
 
-  // Auto-Join via URL ?room=KODE immediately when PeerJS hook mounts
+  // Auto-Join via URL ?room=KODE safely inside useEffect
   useEffect(() => {
-    if (autoJoinedRef.current || !initialUrlRoom) return;
-    autoJoinedRef.current = true;
-    setClientPayload(createInitialPayload(`DCS-${initialUrlRoom}`));
-    setIsolationModalDismissed(false);
-    setManualCode(initialUrlRoom);
-    setDirectUrlJoin(true);
-    setMode('client');
-    clientPeer.connectToMaster(initialUrlRoom);
-  }, [clientPeer, initialUrlRoom]);
+    if (autoJoinedRef.current) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get('room');
+      if (roomParam) {
+        const code = extractRoomCode(roomParam);
+        if (code.length === 6) {
+          autoJoinedRef.current = true;
+          setClientPayload(createInitialPayload(`DCS-${code}`));
+          setIsolationModalDismissed(false);
+          setManualCode(code);
+          setDirectUrlJoin(true);
+          setMode('client');
+          clientPeer.connectToMaster(code);
+        }
+      }
+    } catch {
+      // ignore malformed URL query strings
+    }
+  }, [clientPeer]);
 
   // Automatically collect telemetry when entering Client or Loopback mode, and sync when connected
   useEffect(() => {

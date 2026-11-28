@@ -279,7 +279,10 @@ export function useMasterPeer(onClientPayload: (payload: ClientAuditPayload) => 
     }
   }, []);
 
+  const [origin, setOrigin] = useState<string>('');
+
   useEffect(() => {
+    setOrigin(window.location.origin);
     const handleOnline = () => {
       if (!intentionalStopRef.current && peerRef.current && (peerRef.current.disconnected || peerRef.current.destroyed)) {
         reconnectSignaling();
@@ -292,10 +295,7 @@ export function useMasterPeer(onClientPayload: (payload: ClientAuditPayload) => 
     };
   }, [cleanup, reconnectSignaling]);
 
-  const qrPayload =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/?room=${roomCode}`
-      : `/?room=${roomCode}`;
+  const qrPayload = origin ? `${origin}/?room=${roomCode}` : `/?room=${roomCode}`;
 
   return {
     roomCode,
