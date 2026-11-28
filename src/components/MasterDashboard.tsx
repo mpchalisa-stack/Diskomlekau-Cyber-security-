@@ -36,6 +36,7 @@ interface MasterDashboardProps {
   connectedClientPeerId: string | null;
   payload: ClientAuditPayload;
   onRegenerateRoom?: () => void;
+  onReconnectSignaling?: () => void;
   onSendCommand: (command: MasterCommand) => void;
   onSaveToHistory: (sitrepText: string) => void;
 }
@@ -45,12 +46,13 @@ type MatrixTab = AnomalyMatrixItem['tab'];
 export const MasterDashboard: React.FC<MasterDashboardProps> = ({
   isLoopback = false,
   roomCode = 'LOCAL1',
-  qrPayload = 'MOBILEDCS://PAIR/LOCAL1',
+  qrPayload = 'LOCAL1',
   connectionStatus,
   connectionError,
   connectedClientPeerId,
   payload,
   onRegenerateRoom,
+  onReconnectSignaling,
   onSendCommand,
   onSaveToHistory,
 }) => {
@@ -132,32 +134,55 @@ export const MasterDashboard: React.FC<MasterDashboardProps> = ({
       {!isLoopback && (
         <section className="no-print rounded-xl border border-slate-700/70 bg-[#112240] p-5">
           {!isConnected ? (
-            <div className="grid gap-6 md:grid-cols-[220px_1fr] items-center">
-              <div className="flex flex-col items-center justify-center rounded-xl border border-slate-700 bg-white p-3.5 mx-auto">
+            <div className="grid gap-6 md:grid-cols-[240px_1fr] items-center">
+              <div className="flex flex-col items-center justify-center rounded-xl border-2 border-white bg-white p-2 shadow-md mx-auto">
                 <QRCodeSVG
                   value={qrPayload}
-                  size={188}
+                  size={208}
                   level="M"
+                  includeMargin={true}
                   bgColor="#FFFFFF"
-                  fgColor="#0A192F"
+                  fgColor="#000000"
                 />
               </div>
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#D4AF37]">
-                  <Radio className="h-4 w-4" />
-                  <span>
-                    {connectionStatus === 'waiting'
-                      ? 'MENUNGGU PEMINDAIAN PERANGKAT CLIENT (WEBRTC P2P)'
-                      : connectionStatus === 'initializing'
-                        ? 'MEMBUAT KANAL SIGNALING PEERJS...'
-                        : 'STATUS SIGNALING TERPUTUS'}
-                  </span>
+              <div className="space-y-3.5">
+                <div className="flex flex-wrap items-center gap-3">
+                  {connectionStatus === 'waiting' ? (
+                    <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold tracking-wide text-emerald-300">
+                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                      <span>SIGNALING AKTIF • SIAP DIPINDAI</span>
+                    </div>
+                  ) : connectionStatus === 'initializing' ? (
+                    <div className="inline-flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300">
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      <span>MENGHUBUNGKAN SIGNALING PEERJS...</span>
+                    </div>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300">
+                      <Radio className="h-3.5 w-3.5" />
+                      <span>STATUS SIGNALING TERPUTUS</span>
+                    </div>
+                  )}
                 </div>
+
+                {(connectionStatus === 'disconnected' || connectionStatus === 'error') && onReconnectSignaling && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={onReconnectSignaling}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Hubungkan Ulang Signaling</span>
+                    </button>
+                  </div>
+                )}
+
                 <h2 className="text-xl font-bold text-white">
                   Pindai QR Code dari Perangkat Target
                 </h2>
                 <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
-                  Buka <strong className="text-white">Mobile DCS</strong> pada smartphone yang akan diperiksa, pilih <strong className="text-white">Mode Client</strong>, lalu ketuk <strong className="text-white">Scan QR Code</strong> atau masukkan kode ruang 6 karakter berikut secara manual.
+                  Buka <strong className="text-white">-DCS-</strong> pada smartphone yang akan diperiksa, pilih <strong className="text-white">Mode Client</strong>, lalu ketuk <strong className="text-white">Scan QR Code</strong> atau masukkan kode ruang 6 karakter berikut secara manual.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -183,6 +208,16 @@ export const MasterDashboard: React.FC<MasterDashboardProps> = ({
                     >
                       <RefreshCw className="h-4 w-4" />
                       <span>Buat Room Baru</span>
+                    </button>
+                  )}
+                  {onReconnectSignaling && connectionStatus === 'waiting' && (
+                    <button
+                      type="button"
+                      onClick={onReconnectSignaling}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-700 bg-[#0A192F] px-3.5 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Segarkan Signaling</span>
                     </button>
                   )}
                 </div>

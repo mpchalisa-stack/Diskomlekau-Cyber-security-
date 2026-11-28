@@ -36,8 +36,8 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
         await scanner.start(
           { facingMode: 'environment' },
           {
-            fps: 10,
-            qrbox: { width: 230, height: 230 },
+            fps: 15,
+            qrbox: { width: 250, height: 250 },
             aspectRatio: 1.0,
           },
           (decodedText) => {

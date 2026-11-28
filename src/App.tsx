@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -30,7 +30,7 @@ import {
   saveAuditToHistory,
 } from './utils/storage';
 import { evaluateClientRisk } from './utils/riskScoring';
-import { extractRoomCodeFromScan, useClientPeer, useMasterPeer } from './hooks/usePeerAudit';
+import { extractRoomCode, useClientPeer, useMasterPeer } from './hooks/usePeerAudit';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { QRScannerModal } from './components/QRScannerModal';
@@ -128,7 +128,27 @@ export default function App() {
     [refreshClientTelemetry]
   );
 
+  // Client PeerJS hook
   const clientPeer = useClientPeer(handleMasterCommandOnClient);
+  const autoJoinedRef = useRef(false);
+
+  // Auto-Join via URL ?room=KODE
+  useEffect(() => {
+    if (autoJoinedRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = params.get('room');
+    if (roomParam) {
+      const code = extractRoomCode(roomParam);
+      if (code.length === 6) {
+        autoJoinedRef.current = true;
+        setClientPayload(createInitialPayload());
+        setIsolationModalDismissed(false);
+        setManualCode(code);
+        setMode('client');
+        clientPeer.connectToMaster(code);
+      }
+    }
+  }, [clientPeer]);
 
   // Automatically collect telemetry when entering Client or Loopback mode, and sync when connected
   useEffect(() => {
@@ -249,12 +269,14 @@ export default function App() {
 
   const handleClientConnectSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    clientPeer.connectToMaster(manualCode);
+    const cleanCode = extractRoomCode(manualCode);
+    setManualCode(cleanCode);
+    clientPeer.connectToMaster(cleanCode);
   };
 
   const handleQrScanSuccess = useCallback(
     (decoded: string) => {
-      const code = extractRoomCodeFromScan(decoded);
+      const code = extractRoomCode(decoded);
       setScannerOpen(false);
       setManualCode(code);
       if (code.length === 6) {
@@ -489,6 +511,7 @@ export default function App() {
             connectedClientPeerId={masterPeer.connectedClientPeerId}
             payload={masterPayload}
             onRegenerateRoom={masterPeer.regenerateRoom}
+            onReconnectSignaling={masterPeer.reconnectSignaling}
             onSendCommand={masterPeer.sendCommand}
             onSaveToHistory={(sitrep) => handleSaveAuditHistory(masterPayload, sitrep, 'master')}
           />
@@ -529,15 +552,21 @@ export default function App() {
                 <form onSubmit={handleClientConnectSubmit} className="flex gap-2.5">
                   <input
                     type="text"
-                    maxLength={6}
                     value={manualCode}
-                    onChange={(e) => setManualCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val.length > 6) {
+                        setManualCode(extractRoomCode(val));
+                      } else {
+                        setManualCode(val.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+                      }
+                    }}
                     placeholder="KODE 6 KARAKTER"
                     className="flex-1 min-h-[46px] rounded-lg border border-slate-600 bg-[#0A192F] px-4 py-2 text-center font-mono text-lg font-bold tracking-[0.2em] text-white placeholder:text-xs placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-500 focus:border-[#D4AF37] focus:outline-none"
                   />
                   <button
                     type="submit"
-                    disabled={clientPeer.status === 'connecting' || manualCode.length < 6}
+                    disabled={clientPeer.status === 'connecting' || extractRoomCode(manualCode).length < 6}
                     className="min-h-[46px] rounded-lg bg-[#1E3A8A] px-5 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {clientPeer.status === 'connecting' ? 'Menyambung...' : 'Hubungkan'}
